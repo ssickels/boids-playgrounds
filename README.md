@@ -66,6 +66,7 @@ A murmuration of 3,000+ starlings sweeping across a twilight sky. Extends the cl
 | File | Purpose |
 |---|---|
 | `theme.css` | Base site theme — teal palette, typography, component styles (shared across stevessite.com) |
+| (`/reveal.js`) | Not in this repo: stevessite.com's reveal-as-you-scroll script, loaded by the seven reading pages (styles at the end of `theme.css`). Run standalone, the pages simply show without it |
 | `nav.js` | Generic site navigation (used by homepage) |
 
 ---

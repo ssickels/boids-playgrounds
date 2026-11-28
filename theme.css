@@ -165,3 +165,9 @@ button:hover, .btn:hover {
 ::-webkit-scrollbar       { width: 7px; height: 7px; }
 ::-webkit-scrollbar-track { background: var(--color-bg); }
 ::-webkit-scrollbar-thumb { background: var(--color-border-hi); border-radius: 99px; }
+
+/* ── REVEAL AS YOU SCROLL ─────────────────────────────────────────────────── */
+/* reveal.js adds .rv to what starts below the first screen, then .in as it comes into view. */
+.rv { opacity: 0; transform: translateY(14px); transition: opacity .5s ease-out, transform .5s ease-out; }
+.rv.in { opacity: 1; transform: none; }
+@media print { .rv { opacity: 1 !important; transform: none !important; } }
