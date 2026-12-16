@@ -555,7 +555,7 @@ const aoTex = texLoader.load('./Blue_Tang_Fish_AO.png');
 const mrTex = texLoader.load('./Blue_Tang_Fish_Metallic_Roughness.png');
 aoTex.colorSpace = mrTex.colorSpace = THREE.LinearSRGBColorSpace;
 
-new GLTFLoader().load('./blue_tang.glb', (gltf) => {
+new GLTFLoader().load('./blue_tang.small.glb', (gltf) => {
   const template = gltf.scene;
 
   const box  = new THREE.Box3().setFromObject(template);
@@ -628,7 +628,7 @@ void main() {`)
   checkAllLoaded();
 }, undefined, err => { checkAllLoaded(); console.warn('Blue Tang GLB not loaded:', err); });
 
-new GLTFLoader().load('./orangestripe_triggerfish.glb', (gltf) => {
+new GLTFLoader().load('./orangestripe_triggerfish.small.glb', (gltf) => {
   const mesh = gltf.scene;
 
   const box  = new THREE.Box3().setFromObject(mesh);
