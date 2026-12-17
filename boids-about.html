@@ -225,26 +225,14 @@
   <section>
     <h2>The Sliders</h2>
     <p>
-      The playground exposes eleven sliders and a set of visualization toggles. Drag a
-      slider and the simulation responds immediately — no reload needed. Click the
-      <strong>?</strong> button in the panel header to show inline descriptions for every
+      The playground exposes twelve sliders and a few visualization toggles, grouped
+      under the <strong>School</strong> and <strong>Movement</strong> tabs in the control
+      bar. Drag a slider and the simulation responds immediately — no reload needed. Click
+      the <strong>?</strong> button in the control bar to show inline descriptions for every
       parameter.
     </p>
 
-    <p class="slider-group-label">Global</p>
-    <table class="slider-table">
-      <thead>
-        <tr><th>Parameter</th><th>What it does</th></tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>SIM_SPEED</td>
-          <td>Simulation speed — a time-scale multiplier. All forces, velocities, and movements scale together, so the behavioral dynamics stay the same — they just happen faster. Useful for quickly seeing the effect of parameter changes.</td>
-        </tr>
-      </tbody>
-    </table>
-
-    <p class="slider-group-label">School Behavior</p>
+    <p class="slider-group-label">School</p>
     <table class="slider-table">
       <thead>
         <tr>
@@ -280,7 +268,7 @@
       </tbody>
     </table>
 
-    <p class="slider-group-label">Turn &amp; Damping</p>
+    <p class="slider-group-label">Movement</p>
     <table class="slider-table">
       <thead>
         <tr>
@@ -289,6 +277,10 @@
         </tr>
       </thead>
       <tbody>
+        <tr>
+          <td>SIM_SPEED</td>
+          <td>Simulation speed — a time-scale multiplier. All forces, velocities, and movements scale together, so the behavioral dynamics stay the same — they just happen faster. Useful for quickly seeing the effect of parameter changes.</td>
+        </tr>
         <tr>
           <td>TURN_TANG</td>
           <td>Tang turn rate — how quickly a Blue Tang rotates toward its target heading (radians per second). Higher = snappier turns; lower = fish drift lazily around corners.</td>
@@ -305,6 +297,10 @@
           <td>DAMP_Z</td>
           <td>Distance damping — reduces acceleration along the depth axis (toward/away from the camera). Lower values scatter fish through the full depth of the scene; higher values keep them in a shallower layer.</td>
         </tr>
+        <tr>
+          <td>VERT_DRAG</td>
+          <td>Vertical drag — bleeds off climb and dive speed. Higher values flatten the school and stop fish from pitching steeply up or down; zero turns it off.</td>
+        </tr>
       </tbody>
     </table>
 
@@ -315,8 +311,10 @@
   <section>
     <h2>Visualization Tools</h2>
     <p>
-      Below the sliders, three checkboxes let you peel back the presentation layer and
-      see what the algorithm is actually doing.
+      Two checkboxes at the top of the <strong>School</strong> tab, right above the
+      sliders they help explain, let you peel back the presentation layer and see what
+      the algorithm is actually doing. Hover over a colored slider label (or tap it) for
+      a key to its spheres and lines.
     </p>
 
     <div class="rules-grid">
@@ -331,16 +329,21 @@
         </p>
       </div>
       <div class="rule-card">
-        <h3>Radius spheres &amp; distances</h3>
+        <h3>Spheres &amp; lines</h3>
         <p>
-          This toggle draws color-coded lines between every pair of fish that are close
-          enough to interact, plus wireframe spheres around each tang whose color and
-          size match one of the three boid rules. Use the radio buttons to choose which
-          rule's radius to visualize:
+          Click or drag any slider under School and the playground draws color-coded lines
+          between every pair of fish that are close enough to interact, plus wireframe
+          spheres around each tang whose color and size match that slider's rule. They stay
+          while your mouse is on that slider, so you can let go and watch the school settle,
+          and disappear when you move off it. (On a touch screen, they go shortly after you
+          lift your finger.) To keep them on, tick
+          <strong>Always show spheres &amp; lines</strong>. The spheres follow the rule of
+          the slider you last used. To peek at a rule without changing a value, click its
+          colored slider label:
         </p>
         <ul style="margin: 8px 0 0 18px; font-size: 0.88rem; line-height: 1.7; color: var(--color-text);">
           <li><span style="color:#c85050">Separation spheres</span> — show how close is
-            "too close." Drag the separation radius slider while these are visible and
+            "too close." Drag the separation radius slider and
             watch the spheres grow or shrink, directly revealing how much personal space
             each fish demands.</li>
           <li><span style="color:#c8b432">Alignment spheres</span> — show the zone where
@@ -370,16 +373,17 @@
           <li><span style="color:#ff6633">Orange</span> — tang fleeing the triggerfish</li>
         </ul>
         <p style="margin-top: 10px;">
-          Try adjusting a radius slider while viewing its matching sphere type — the
-          spheres and line colors update in real time, making it easy to see exactly how
-          each radius shapes the school's behavior.
+          Because using a slider brings up its own rule's spheres, just drag a radius
+          slider — the spheres and line colors update in real time, making it easy to see
+          exactly how each radius shapes the school's behavior.
         </p>
       </div>
       <div class="rule-card">
-        <h3>Show floating title</h3>
+        <h3>The floating title</h3>
         <p>
-          Toggles the 3D "Boids Playground" title text on or off, giving a cleaner view of
-          the school.
+          The 3D "Boids Playground" title makes its entrance, then drifts back into the
+          murk and dissolves on its own a few seconds later, leaving a clean view of the
+          school.
         </p>
       </div>
     </div>
@@ -404,8 +408,7 @@
       I am particularly
       interested in how the hard-limit (in or out) radius settings lead to "soft" and emergent
       behaviors as the individual fish cross in and out of each others' spheres, as indicated by
-      the connection lines that switch on and off when the "Radius spheres &amp; distances" box
-      is checked. I also wanted to dig into how the three different radii (separation, alignment,
+      the connection lines that switch on and off when the spheres and lines are showing. I also wanted to dig into how the three different radii (separation, alignment,
       and cohesion) operate individually and collectively, which the playgrond supports. 
     </p>
     <p>

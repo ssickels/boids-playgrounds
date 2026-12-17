@@ -225,7 +225,6 @@
     }
     .param-row > .desc-txt { grid-column: 1 / -1; }
     #ctrl-panel.desc-on .desc-txt { display: block; }
-    #ctrl-panel.desc-on .leg-desc { display: block; }
 
     /* ── HINT CALLOUT ───────────────────────────────────────────────────── */
     #hint-callout {
@@ -380,12 +379,12 @@
     }
 
     /* ── VIEW SECTION CONTROLS ──────────────────────────────────────────── */
-    #viz-checks {
+    .viz-checks {
       display: flex;
       flex-direction: column;
       gap: 4px;
     }
-    #viz-checks label {
+    .viz-checks label {
       display: flex;
       align-items: center;
       gap: 6px;
@@ -394,48 +393,55 @@
       cursor: pointer;
       user-select: none;
     }
-    #viz-checks input[type="checkbox"] {
+    .viz-checks input[type="checkbox"] {
       accent-color: #7dd4e8;
       cursor: pointer;
     }
-    #viz-legend {
-      display: none;
-      flex-direction: column;
-      gap: 5px;
-      padding: 4px 0 2px 20px;
+    .section-divider { margin: 7px 0 8px; }
+    /* ── LEGEND FLY-OUT (School labels) ──────────────────────────────────── */
+    #viz-flyout {
+      position: fixed;
+      z-index: 201;
+      width: 200px;
+      padding: 8px 10px 9px;
+      background: rgba(0, 28, 40, 0.94);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(100, 210, 230, 0.25);
+      border-radius: 6px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 10.5px;
+      line-height: 1.45;
+      color: #a8dce8;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.15s, visibility 0s linear 0.15s;
     }
-    #viz-legend.visible { display: flex; }
-    .leg-item {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
+    #viz-flyout.visible {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.15s;
     }
-    .leg-header {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 10px;
-      color: rgba(125, 212, 232, 0.55);
+    .fo-head { font-size: 11px; font-weight: 600; margin-bottom: 3px; }
+    .fo-code { font-weight: 400; color: rgba(125, 212, 232, 0.45); margin-left: 5px; }
+    .fo-row { display: flex; gap: 7px; align-items: baseline; margin-top: 4px; }
+    .fo-sw { flex-shrink: 0; width: 14px; height: 2px; border-radius: 1px; transform: translateY(-3px); }
+    .fo-sw.sphere {
+      width: 9px; height: 9px; margin: 0 2.5px;
+      border-radius: 50%; background: transparent !important;
+      border: 1px solid; transform: translateY(1px);
     }
-    .leg-line {
-      width: 16px;
-      height: 2px;
-      border-radius: 1px;
-      flex-shrink: 0;
-    }
-    .leg-desc {
-      display: none;
-      font-size: 10px;
-      color: rgba(125, 212, 232, 0.38);
-      line-height: 1.4;
-      padding-left: 22px;
-    }
+    .fo-note { margin-top: 6px; color: rgba(125, 212, 232, 0.55); }
 
-    /* reset button */
+    /* reset button — in a footer under every panel */
+    #ctrl-footer {
+      flex-shrink: 0;
+      padding: 0 10px 8px;
+    }
     #param-reset {
       display: block;
       width: 100%;
-      margin: 6px 0 2px;
+      margin: 2px 0 0;
       padding: 5px;
       background: rgba(100, 210, 230, 0.08);
       border: 1px solid rgba(100, 210, 230, 0.22);
@@ -452,10 +458,14 @@
       color: #c8f0f8;
     }
 
-    /* viz-linked label colors */
-    #ctrl-panel.viz-on .param-label[data-viz-color="sep"] { color: #ff4444; transition: color 0.2s; }
-    #ctrl-panel.viz-on .param-label[data-viz-color="ali"] { color: #ffe600; transition: color 0.2s; }
-    #ctrl-panel.viz-on .param-label[data-viz-color="coh"] { color: #00d930; transition: color 0.2s; }
+    /* viz-linked label colors: the rule labels pick which spheres show,
+       and light up in their line colors while the spheres & lines are on */
+    .param-label[data-viz-color], #viz-pin-label { cursor: pointer; user-select: none; -webkit-user-select: none; transition: color 0.2s, opacity 0.2s; }
+    #ctrl-panel.viz-on .param-label[data-viz-color="sep"] { color: #ff4444; }
+    #ctrl-panel.viz-on .param-label[data-viz-color="ali"] { color: #ffe600; }
+    #ctrl-panel.viz-on .param-label[data-viz-color="coh"] { color: #00d930; }
+    #ctrl-panel.viz-on .param-label[data-viz-color]:not(.rule-active) { opacity: 0.55; }
+    #ctrl-panel.viz-on .param-label.rule-active::before { content: '\25C9\00a0'; }
 
     /* ── ONBOARDING OVERLAY ──────────────────────────────────────────────── */
     #onboarding-overlay {
@@ -607,9 +617,10 @@
   <div class="onboard-card">
     <h2>Watch how a school of fish organizes itself</h2>
     <p>
-      Click <span class="highlight">"Radius spheres &amp; distances"</span> (in the control bar below)
-      to see under the hood. Then play with the sliders to see how the schooling
-      changes — with visual cues showing what's going on.
+      Open <span class="highlight">School</span> in the control bar below and click or
+      drag any slider: spheres and lines appear, showing what that rule is doing as the
+      schooling changes, and stay until you move off the slider. Tick <span class="highlight">"Always show spheres &amp; lines"</span>
+      to keep them on.
     </p>
     <p>
       Click the <span class="highlight">?</span> button (in the control bar) for short descriptions of every slider.
@@ -636,10 +647,11 @@
         </ul>
         <h3>What the spheres show</h3>
         <p>
-          With "Radius spheres &amp; distances" checked, each sphere shows a fish's
-          awareness range for the selected rule — that's all it can "see." The colored
-          lines show which fish are listening to each other. Toggle between Separation,
-          Alignment, and Cohesion spheres to see how each rule operates.
+          After you click a School slider (or with "Always show spheres &amp; lines" ticked),
+          each sphere shows a fish's awareness range for that slider's rule — that's all
+          it can "see." The colored lines show which fish are listening to each other.
+          Click a Separation, Alignment, or Cohesion slider, or its colored label, to see
+          how each rule operates. Hover over a label for a key to its colors.
         </p>
         <p>
           For a deeper dive, the <a href="/boids-about.html" style="color:#7dd4e8">About Boids</a> page
@@ -659,10 +671,8 @@
 <!-- ── BOTTOM CONTROL BAR ─────────────────────────────────────────────────── -->
 <div id="ctrl-bar">
   <div id="ctrl-tabs">
-    <button class="ctrl-tab" data-section="sim">Sim</button>
     <button class="ctrl-tab" data-section="sch">School</button>
-    <button class="ctrl-tab" data-section="trn">Turning</button>
-    <button class="ctrl-tab" data-section="viw">View</button>
+    <button class="ctrl-tab" data-section="mov">Movement</button>
   </div>
   <button id="ctrl-hints-btn">hints</button>
   <button id="ctrl-desc-btn" title="Toggle descriptions">?</button>
@@ -676,18 +686,16 @@
     <span id="ctrl-section-hints">hints</span>
   </div>
 
-  <!-- Sim -->
-  <div class="ctrl-section" data-section="sim">
-    <div class="param-row">
-      <span class="param-label" title="Simulation speed (SIM_SPEED): time-scale multiplier — all forces and movements scale together">Sim speed</span>
-      <span class="param-value" id="val-SIM_SPEED">1.0</span>
-      <input class="param-slider" type="range" id="sl-SIM_SPEED" min="1" max="4" step="0.1" value="1.0">
-      <span class="desc-txt">Speeds up the whole simulation uniformly. Parameter effects (schooling, separation, etc.) stay proportional — they just happen faster.</span>
-    </div>
-  </div>
-
-  <!-- School Behavior -->
+  <!-- School: the three rules, plus the spheres & lines that show them -->
   <div class="ctrl-section" data-section="sch">
+    <div class="viz-checks">
+      <label id="viz-pin-label"><input type="checkbox" id="cb-SHOW_VIZ"> <span>Always show spheres &amp; lines</span></label>
+      <span class="desc-txt">Click or drag any slider below and its rule appears in 3D until you move off that slider: spheres show each tang's range for that rule, lines link fish that are reacting to each other (orange = fleeing the triggerfish). Tick this to keep them on. Click a colored label to peek without changing a value.</span>
+      <label id="fish-label"><input type="checkbox" id="cb-SHOW_FISH" checked> <span>Show fish</span></label>
+      <span class="desc-txt">Untick to swap the fish models for simple arrowheads, which are easier to follow one by one.</span>
+    </div>
+    <div class="param-divider section-divider"></div>
+
     <div class="param-row">
       <span class="param-label" data-viz-color="sep" title="Separation radius (SEP_R): fish closer than this distance push each other away">Separation radius</span>
       <span class="param-value" id="val-SEP_R">7.5</span>
@@ -731,8 +739,16 @@
     </div>
   </div>
 
-  <!-- Turning -->
-  <div class="ctrl-section" data-section="trn">
+  <!-- Movement: overall speed, turning and damping -->
+  <div class="ctrl-section" data-section="mov">
+    <div class="param-row">
+      <span class="param-label" title="Simulation speed (SIM_SPEED): time-scale multiplier — all forces and movements scale together">Sim speed</span>
+      <span class="param-value" id="val-SIM_SPEED">1.0</span>
+      <input class="param-slider" type="range" id="sl-SIM_SPEED" min="1" max="4" step="0.1" value="1.0">
+      <span class="desc-txt">Speeds up the whole simulation uniformly. Parameter effects (schooling, separation, etc.) stay proportional — they just happen faster.</span>
+    </div>
+    <div class="param-divider section-divider"></div>
+
     <div class="param-row">
       <span class="param-label" title="Tang turn rate (TURN_TANG): how quickly blue tangs rotate toward their target heading (rad/s)">Tang turn rate</span>
       <span class="param-value" id="val-TURN_TANG">4.0</span>
@@ -769,56 +785,13 @@
     </div>
   </div>
 
-  <!-- View -->
-  <div class="ctrl-section" data-section="viw">
-    <div id="viz-checks">
-      <label><input type="checkbox" id="cb-SHOW_FISH" checked> <span>Show fish</span></label>
-      <label><input type="checkbox" id="cb-SHOW_VIZ"> <span>Radius spheres &amp; distances</span></label>
-      <div id="viz-legend">
-        <span class="leg-item">
-          <span class="leg-header"><span class="leg-line" style="background:#ff0000"></span>Separation</span>
-          <span class="leg-desc">Too close — pushing each other apart</span>
-        </span>
-        <span class="leg-item">
-          <span class="leg-header"><span class="leg-line" style="background:#ffe600"></span>Alignment</span>
-          <span class="leg-desc">Close enough to match each other's direction</span>
-        </span>
-        <span class="leg-item">
-          <span class="leg-header"><span class="leg-line" style="background:#00d930"></span>Cohesion</span>
-          <span class="leg-desc">Drifting apart — being pulled back in</span>
-        </span>
-        <span class="leg-item">
-          <span class="leg-header"><span class="leg-line" style="background:#ff4400"></span>Triggerfish</span>
-          <span class="leg-desc">Tang is scared away by the triggerfish</span>
-        </span>
-        <span class="leg-item">
-          <span class="leg-header"><span class="leg-line" style="background:transparent; border: 1px solid rgba(125,212,232,0.3); border-radius:50%; width:12px; height:12px;"></span>Spheres</span>
-          <span class="leg-desc">Each sphere shows a tang's radius for the selected rule below</span>
-        </span>
-        <span class="leg-item" style="padding-left:16px">
-          <label style="display:flex;align-items:center;gap:4px;color:rgb(200,80,80);cursor:pointer;font-size:10px">
-            <input type="radio" name="sphere-mode" value="sep" checked style="accent-color:rgb(200,80,80);cursor:pointer;margin:0"> Separation
-          </label>
-          <span class="leg-desc">How close is too close — pair with the separation radius slider</span>
-        </span>
-        <span class="leg-item" style="padding-left:16px">
-          <label style="display:flex;align-items:center;gap:4px;color:rgb(200,180,50);cursor:pointer;font-size:10px">
-            <input type="radio" name="sphere-mode" value="ali" style="accent-color:rgb(200,180,50);cursor:pointer;margin:0"> Alignment
-          </label>
-          <span class="leg-desc">Heading-matching zone — the yellow arrow shows the school's average direction</span>
-        </span>
-        <span class="leg-item" style="padding-left:16px">
-          <label style="display:flex;align-items:center;gap:4px;color:rgb(60,180,70);cursor:pointer;font-size:10px">
-            <input type="radio" name="sphere-mode" value="coh" style="accent-color:rgb(60,180,70);cursor:pointer;margin:0"> Cohesion
-          </label>
-          <span class="leg-desc">Group-pull zone — fish steer toward the center of neighbors in this radius</span>
-        </span>
-      </div>
-      <label><input type="checkbox" id="cb-SHOW_TITLE" checked> <span>Show floating title</span></label>
-    </div>
+  <div id="ctrl-footer">
     <button id="param-reset">Reset to defaults</button>
   </div>
 </div>
+
+<!-- ── LEGEND FLY-OUT (filled in by script) ───────────────────────────────── -->
+<div id="viz-flyout" role="tooltip"></div>
 
 <!-- ── HINT CALLOUT ───────────────────────────────────────────────────────── -->
 <div id="hint-callout">
@@ -840,7 +813,27 @@ import { initScene, DEFAULTS } from './scene.js';
 
 // live params object — mutated by sliders, read every frame by scene.js
 const params = { ...DEFAULTS };
-initScene(document.body, params, { title: 'Boids\nPlayground' });
+// The title makes its entrance, then drifts back into the murk and dissolves
+// for good. No delay here: the page starts the fade itself (see fadeTitleSoon),
+// so it waits until the intro card is out of the way.
+initScene(document.body, params, {
+  title: 'Boids\nPlayground',
+  titleFade: { duration: 9, style: 'combo' },
+});
+let titleFadeTimer = null;
+function fadeTitleSoon(ms) {
+  if (titleFadeTimer) return;
+  titleFadeTimer = setTimeout(() => { params.SHOW_TITLE = false; }, ms);
+}
+// Runs cb once the loading screen starts to fade (or right away if it has).
+function whenLoaded(cb) {
+  const l = document.getElementById('loader');
+  if (!l || l.classList.contains('fade-out')) { cb(); return; }
+  const o = new MutationObserver(() => {
+    if (l.classList.contains('fade-out')) { o.disconnect(); cb(); }
+  });
+  o.observe(l, { attributes: true, attributeFilter: ['class'] });
+}
 
 // Safety net: dismiss loader after 20 s if models are still fetching
 setTimeout(() => {
@@ -864,18 +857,199 @@ for (const key of keys) {
 const ctrlPanel = document.getElementById('ctrl-panel');
 const ctrlBar   = document.getElementById('ctrl-bar');
 
-// ── VISUALIZATION CHECKBOXES ───────────────────────────────────────────────────
-const titleCb  = document.getElementById('cb-SHOW_TITLE');
+// ── VISUALIZATION: SPHERES & LINES ────────────────────────────────────────────
+// They show whenever any of these is true:
+//   pinned  — "Always show spheres & lines" is ticked
+//   held    — a School rule slider or its colored label is being pressed
+//   engaged — after a press, while the mouse stays on that rule's row; they go
+//             away when the mouse moves off it, not when the button comes up
+//   linger  — briefly after a touch on a slider ends or a key nudges one
+//             (no hover to go by), so the school can settle on screen
+//   demo    — a walk-through hint is pointing at them
+// The sphere rule (SPHERE_MODE) follows the last rule slider or label pressed.
 const fishCb   = document.getElementById('cb-SHOW_FISH');
 const vizCb    = document.getElementById('cb-SHOW_VIZ');
-const vizLegend = document.getElementById('viz-legend');
-titleCb.addEventListener('change', () => { params.SHOW_TITLE = titleCb.checked; });
 fishCb .addEventListener('change', () => { params.SHOW_FISH  = fishCb.checked; });
-vizCb  .addEventListener('change', () => {
-  params.SHOW_SPHERES = vizCb.checked;
-  params.SHOW_LINES   = vizCb.checked;
-  vizLegend.classList.toggle('visible', vizCb.checked);
-  ctrlPanel.classList.toggle('viz-on', vizCb.checked);
+
+const VIZ_LINGER_MS = 1200;
+let vizHeld = false, vizLinger = false, vizDemo = false, lingerTimer = null;
+let heldBy = null;       // 'slider' or 'label': what the pointer went down on
+let pressedRow = null;   // rule row last pressed, until the mouse leaves it
+let overRow = null;      // rule row under the mouse
+const ruleLabels = document.querySelectorAll('.param-label[data-viz-color]');
+
+function applyViz() {
+  const engaged = pressedRow !== null && pressedRow === overRow;
+  const on = vizCb.checked || vizHeld || engaged || vizLinger || vizDemo;
+  params.SHOW_SPHERES = on;
+  params.SHOW_LINES   = on;
+  ctrlPanel.classList.toggle('viz-on', on);
+  refreshFlyout();
+}
+function setRule(rule) {
+  params.SPHERE_MODE = rule;
+  ruleLabels.forEach(l => l.classList.toggle('rule-active', l.dataset.vizColor === rule));
+}
+function lingerViz() {
+  clearTimeout(lingerTimer);
+  vizLinger = true;
+  applyViz();
+  lingerTimer = setTimeout(() => { vizLinger = false; applyViz(); }, VIZ_LINGER_MS);
+}
+function setVizDemo(rule) {
+  vizDemo = !!rule;
+  if (rule) setRule(rule);
+  applyViz();
+}
+function disengageViz() {
+  pressedRow = overRow = null;
+  applyViz();
+}
+
+vizCb.addEventListener('change', applyViz);
+
+ruleLabels.forEach(label => {
+  const rule   = label.dataset.vizColor;
+  const row    = label.closest('.param-row');
+  const slider = row.querySelector('.param-slider');
+  // Press a colored label or its slider to show that rule's spheres & lines
+  // (or, with them pinned on, to switch rules).
+  const press = (by, e) => {
+    clearTimeout(lingerTimer);
+    vizLinger = false;
+    vizHeld = true;
+    heldBy = by;
+    pressedRow = row;
+    if (e.pointerType !== 'touch') overRow = row;
+    setRule(rule);
+    applyViz();
+  };
+  label.addEventListener('pointerdown', e => press('label', e));
+  slider.addEventListener('pointerdown', e => press('slider', e));
+  row.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') { overRow = row; applyViz(); } });
+  row.addEventListener('pointerleave', e => {
+    if (e.pointerType === 'touch') return;
+    if (overRow === row) overRow = null;
+    if (!vizHeld && pressedRow === row) pressedRow = null;
+    applyViz();
+  });
+  // keyboard (or any change made without a pointer): flash the viz
+  slider.addEventListener('input', () => { setRule(rule); if (!vizHeld) lingerViz(); });
+});
+// Button up: with a mouse they stay while it's still on the row it pressed
+// (pointerleave puts them away). A touch has no hover, so they go now, after a
+// moment's linger for a slider.
+const releaseViz = e => {
+  if (!vizHeld) return;
+  vizHeld = false;
+  if (e.pointerType === 'touch') {
+    pressedRow = null;
+    if (heldBy === 'slider') lingerViz(); else applyViz();
+  } else {
+    if (pressedRow !== overRow) pressedRow = null;
+    applyViz();
+  }
+  heldBy = null;
+};
+window.addEventListener('pointerup', releaseViz);
+window.addEventListener('pointercancel', releaseViz);
+setRule(params.SPHERE_MODE || 'sep');
+
+// ── LEGEND FLY-OUTS ───────────────────────────────────────────────────────────
+// Hover over a rule's row (its colored label or its slider), tap its label, or
+// hover over "Always show spheres & lines", for a key to what's drawn. Holding a rule slider shows its key too, until the
+// spheres & lines go away again.
+const RULE_KEY = {
+  sep: { color: '#ff4444', line: '#ff0000', sphere: 'rgb(200,80,80)',
+         lines:   'Red lines join fish that are too close: they push apart.',
+         spheres: 'Spheres show each tang\u2019s separation range \u2014 how close is too close.' },
+  ali: { color: '#ffe600', line: '#ffe600', sphere: 'rgb(200,180,50)',
+         lines:   'Yellow lines join fish close enough to match each other\u2019s heading.',
+         spheres: 'Spheres show each tang\u2019s alignment range. The yellow arrow is the school\u2019s average heading.' },
+  coh: { color: '#00d930', line: '#00d930', sphere: 'rgb(60,180,70)',
+         lines:   'Green lines join fish farther apart but still in range: they pull back together.',
+         spheres: 'Spheres show how far each tang looks to find \u201cthe group.\u201d' },
+};
+const flyout   = document.getElementById('viz-flyout');
+const pinLabel = document.getElementById('viz-pin-label');
+let foHover = null;    // element under the mouse, or tapped on a touch screen
+let foActive = null;   // rule label of the slider last held
+const foRow = (sw, text, cls = '') =>
+  `<div class="fo-row"><span class="fo-sw ${cls}" style="background:${sw};border-color:${sw}"></span><span>${text}</span></div>`;
+
+function flyoutHTML(el) {
+  if (el === pinLabel) {
+    return `<div class="fo-head">Spheres &amp; lines</div>`
+      + foRow('#ff0000', 'Too close \u2014 pushing apart')
+      + foRow('#ffe600', 'Matching each other\u2019s heading')
+      + foRow('#00d930', 'Drifting apart \u2014 pulled back in')
+      + foRow('#ff4400', 'Tang fleeing the triggerfish')
+      + foRow('rgb(125,212,232)', 'Each tang\u2019s range for one rule', 'sphere')
+      + `<div class="fo-note">Click a slider or a colored label to pick which rule\u2019s spheres show.</div>`;
+  }
+  const k = RULE_KEY[el.dataset.vizColor];
+  const radius = /radius/i.test(el.textContent);
+  const note = radius
+    ? 'This slider sets the size of the spheres.'
+    : 'This slider sets how thick the lines are' + (el.dataset.vizColor === 'ali' ? ', and how big the arrow is.' : '.');
+  return `<div class="fo-head" style="color:${k.color}">${el.textContent.replace('\u25C9', '').trim()}<span class="fo-code">${el.dataset.code}</span></div>`
+    + foRow(k.line, k.lines)
+    + foRow(k.sphere, k.spheres, 'sphere')
+    + `<div class="fo-note">${note}</div>`;
+}
+
+function refreshFlyout() {
+  const el = foHover || ((vizHeld || vizLinger) ? foActive : null);
+  if (!el || !ctrlPanel.classList.contains('open') || !el.offsetParent) {
+    flyout.classList.remove('visible');
+    return;
+  }
+  flyout.innerHTML = flyoutHTML(el);
+  const panel = ctrlPanel.getBoundingClientRect();
+  const row   = (el.closest('.param-row') || el).getBoundingClientRect();
+  const w = 200, gap = 8;
+  flyout.style.width = '';
+  if (panel.left >= w + gap + 8) {
+    // beside the panel, level with the row
+    const h = flyout.offsetHeight;
+    const top = Math.min(Math.max(row.top + row.height / 2 - h / 2, 8), innerHeight - h - 42);
+    flyout.style.left = (panel.left - gap - w) + 'px';
+    flyout.style.top = top + 'px';
+    flyout.style.bottom = '';
+  } else {
+    // narrow screen: above the panel, same width
+    flyout.style.width = panel.width + 'px';
+    flyout.style.left = panel.left + 'px';
+    flyout.style.top = '';
+    flyout.style.bottom = (innerHeight - panel.top + gap) + 'px';
+  }
+  flyout.classList.add('visible');
+}
+
+for (const el of [...ruleLabels, pinLabel]) {
+  if (el.dataset.vizColor) {
+    // the fly-out replaces the native tooltip; keep the parameter's code name
+    el.dataset.code = (el.title.match(/\(([A-Z_]+)\)/) || [, ''])[1];
+    el.removeAttribute('title');
+  }
+  // Mouse: a rule's whole row (label, value and slider) is one hover area, so
+  // moving from the label onto its slider keeps the key up.
+  const hoverArea = el.closest('.param-row') || el;
+  hoverArea.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { foHover = el; refreshFlyout(); } });
+  hoverArea.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && foHover === el) { foHover = null; refreshFlyout(); } });
+  // touch: a tap opens the key and leaves it up until the next tap elsewhere
+  el.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') { foHover = el; refreshFlyout(); } });
+}
+document.addEventListener('pointerdown', e => {
+  if (foHover && e.pointerType !== 'mouse' && !foHover.contains(e.target)) { foHover = null; refreshFlyout(); }
+}, true);
+ruleLabels.forEach(label => {
+  const slider = label.closest('.param-row').querySelector('.param-slider');
+  const rule = label.dataset.vizColor;
+  const pick = () => { foActive = label; };
+  slider.addEventListener('pointerdown', pick, true);   // before the viz handler refreshes
+  slider.addEventListener('input', pick, true);
+  label.addEventListener('pointerdown', pick, true);
 });
 
 // ── DEEP LINK: ?view=arrows ──────────────────────────────────────────────────
@@ -885,16 +1059,8 @@ if (arrowsMode) {
   fishCb.checked = false;
   params.SHOW_FISH = false;
   vizCb.checked = true;
-  params.SHOW_SPHERES = true;
-  params.SHOW_LINES   = true;
-  vizLegend.classList.add('visible');
-  ctrlPanel.classList.add('viz-on');
 }
-
-// ── SPHERE MODE RADIOS ───────────────────────────────────────────────────────
-document.querySelectorAll('input[name="sphere-mode"]').forEach(radio => {
-  radio.addEventListener('change', () => { params.SPHERE_MODE = radio.value; });
-});
+applyViz();
 
 // ── RESET ─────────────────────────────────────────────────────────────────────
 document.getElementById('param-reset').addEventListener('click', () => {
@@ -905,13 +1071,10 @@ document.getElementById('param-reset').addEventListener('click', () => {
     slider.value = DEFAULTS[key];
     display.textContent = DEFAULTS[key].toString();
   }
-  fishCb.checked  = DEFAULTS.SHOW_FISH;    params.SHOW_FISH    = DEFAULTS.SHOW_FISH;
-  vizCb.checked   = DEFAULTS.SHOW_SPHERES; params.SHOW_SPHERES = DEFAULTS.SHOW_SPHERES;
-  params.SHOW_LINES = DEFAULTS.SHOW_LINES;
-  params.SPHERE_MODE = DEFAULTS.SPHERE_MODE;
-  document.querySelector('input[name="sphere-mode"][value="sep"]').checked = true;
-  vizLegend.classList.toggle('visible', vizCb.checked);
-  ctrlPanel.classList.toggle('viz-on', vizCb.checked);
+  fishCb.checked = DEFAULTS.SHOW_FISH;    params.SHOW_FISH = DEFAULTS.SHOW_FISH;
+  vizCb.checked  = DEFAULTS.SHOW_SPHERES;
+  setRule(DEFAULTS.SPHERE_MODE);
+  applyViz();
 });
 
 // ── CTRL-BAR / PANEL INTERACTION ──────────────────────────────────────────────
@@ -935,12 +1098,14 @@ function showSection(key, mode) {
   sectionHintsBtn.classList.toggle('visible', hasHint);
   if (sectionHintsBtn.dataset.section !== key) sectionHintIdx = 0;
   sectionHintsBtn.dataset.section = key;
+  refreshFlyout();
 }
 
 function closePanel() {
   ctrlPanel.classList.remove('open', 'preview', 'pinned');
   hoveredSection = null;
   sectionHintsBtn.classList.remove('visible');
+  disengageViz();
 }
 
 function pinSection(key) {
@@ -1013,13 +1178,14 @@ document.getElementById('ctrl-badge').addEventListener('click', () => {
 
 // ── HINTS SYSTEM ──────────────────────────────────────────────────────────────
 const HINTS_NORMAL = [
-  { section: 'viw', title: 'See under the hood', text: 'Check "Radius spheres & distances" to visualize each rule in 3D.', highlight: ['#cb-SHOW_VIZ'] },
+  { section: 'sch', title: 'See under the hood', text: 'Click or drag any slider here and its rule shows in 3D: spheres are each fish\u2019s range, lines link fish reacting to each other. Tick \u201cAlways show\u201d to keep them on.', highlight: ['#viz-pin-label'], demoViz: 'sep' },
+  { section: 'sch', title: 'What the colors mean', text: 'Hover over a colored label for a key to its spheres and lines. Click it to peek at them.', highlight: ['#sl-ALI_R'] },
   { section: 'sch', title: 'The three forces', text: 'Separation pushes fish apart. Alignment makes them swim together. Cohesion pulls them to the group center.', highlight: ['#sl-W_SEP', '#sl-W_ALI', '#sl-W_COH'] },
   { section: 'sch', title: 'Try this', text: 'Crank Separation strength to max and watch them scatter. Then drop Alignment to zero \u2014 the school falls apart.', highlight: ['#sl-W_SEP', '#sl-W_ALI'] },
   { section: null, title: 'Descriptions', text: 'Click the ? button to toggle detailed descriptions for every control.', highlight: ['#ctrl-desc-btn'] },
 ];
 const HINTS_ARROWS = [
-  { section: 'viw', title: 'Descriptions', text: 'Click ? for descriptions of every slider. Check "Show fish" to swap arrowheads for fish models.', highlight: ['#cb-SHOW_FISH'] },
+  { section: 'sch', title: 'Fish or arrows', text: 'Tick \u201cShow fish\u201d to swap the arrowheads for fish models. Untick \u201cAlways show\u201d and the spheres appear only while you\u2019re using a slider.', highlight: ['#fish-label', '#viz-pin-label'] },
   { section: null, title: 'Descriptions', text: 'Click the ? button for detailed slider descriptions.', highlight: ['#ctrl-desc-btn'] },
 ];
 const HINTS = arrowsMode ? HINTS_ARROWS : HINTS_NORMAL;
@@ -1042,6 +1208,7 @@ function showHint(idx) {
   if (idx < 0 || idx >= HINTS.length) { stopHints(); return; }
   hintIdx = idx;
   const h = HINTS[idx];
+  setVizDemo(h.demoViz);
 
   // Clear previous highlights
   document.querySelectorAll('.ctrl-tab.hint-highlight').forEach(t => t.classList.remove('hint-highlight'));
@@ -1100,6 +1267,7 @@ function startHints() {
 }
 
 function stopHints() {
+  setVizDemo(null);
   hintsActive = false;
   hintIdx = -1;
   clearTimeout(hintTimer);
@@ -1133,6 +1301,7 @@ sectionHintsBtn.addEventListener('click', () => {
   if (sectionHintIdx >= sectionHints.length) sectionHintIdx = 0;
   const hint = sectionHints[sectionHintIdx];
   sectionHintIdx++;
+  setVizDemo(hint.demoViz);
 
   document.querySelectorAll('.hint-target').forEach(el => el.classList.remove('hint-target'));
   if (hint.highlight) {
@@ -1164,6 +1333,7 @@ sectionHintsBtn.addEventListener('click', () => {
       document.querySelectorAll('.hint-target').forEach(el => el.classList.remove('hint-target'));
       hintCallout.classList.remove('visible');
       sectionHintIdx = 0;
+      setVizDemo(null);
     }
   }, HINT_DURATION);
 });
@@ -1175,7 +1345,7 @@ descBtn.addEventListener('click', () => {
   ctrlPanel.classList.toggle('desc-on', descOn);
   descBtn.classList.toggle('active', descOn);
   if (descOn && !ctrlPanel.classList.contains('open')) {
-    pinSection('sim');
+    pinSection('sch');
   }
 });
 
@@ -1195,13 +1365,14 @@ if (!localStorage.getItem(overlayKey)) {
         The circles from those diagrams are now
         <span class="highlight">spheres</span> \u2014 same idea, just in three
         dimensions. The colored lines are new: they connect every pair of boids
-        that falls within the selected rule's radius.
+        close enough to react to each other. Click any slider under
+        <span class="highlight">School</span> and the spheres switch to that rule.
       </p>
       <p>
         Use the <span class="highlight">?</span> button (in the control bar)
         for descriptions of every slider. Check
-        <span class="highlight">"Show fish"</span> to swap the arrowheads for
-        fish models, or click <span class="highlight">"Reset to defaults"</span>
+        <span class="highlight">"Show fish"</span> (under School) to swap the
+        arrowheads for fish models, or click <span class="highlight">"Reset to defaults"</span>
         to start fresh.
       </p>
       <div class="onboard-footer">
@@ -1236,6 +1407,7 @@ if (!localStorage.getItem(overlayKey)) {
     }
     overlay.classList.add('fade-out');
     setTimeout(() => { overlay.remove(); startHints(); }, 500);
+    fadeTitleSoon(4000);
   });
 
   // Expand "more" section (only exists in default mode)
@@ -1250,6 +1422,7 @@ if (!localStorage.getItem(overlayKey)) {
 } else {
   // Already dismissed permanently — remove overlay, start hints after delay
   document.getElementById('onboarding-overlay').remove();
+  whenLoaded(() => fadeTitleSoon(5000));
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       setTimeout(startHints, 1800);
