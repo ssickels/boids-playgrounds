@@ -34,12 +34,21 @@ export const DEFAULTS = {
 // ── INIT ──────────────────────────────────────────────────────────────────────
 // container: DOM element to append the canvas to (usually document.body)
 // params:    object with tunable values — mutated in place by sliders each frame
-export function initScene(container, params, { title = "Steve's Site" } = {}) {
+// titleFade: optional. When given, the title fades instead of blinking on and off
+//            with SHOW_TITLE, and fades away by itself `delay` seconds after the
+//            loading screen goes. { delay, duration, style, onAutoHide }
+//            style: 'murk' (drifts back into the gloom), 'dissolve' (breaks up in a
+//            caustic pattern) or 'combo' (both). onAutoHide runs when it starts.
+export function initScene(container, params, { title = "Steve's Site", titleFade = null } = {}) {
 
 // ── LOADING OVERLAY ───────────────────────────────────────────────────────────
 let _loadedCount = 0;
+let _titleHideAt = null;   // when the title starts fading by itself (ms, page clock)
 function checkAllLoaded() {
   if (++_loadedCount >= 2) {
+    if (titleFade && titleFade.delay != null) {
+      _titleHideAt = performance.now() + titleFade.delay * 1000;
+    }
     const el = document.getElementById('loader');
     if (el) {
       el.classList.add('fade-out');
@@ -672,22 +681,36 @@ const textUniforms = {
   uTime:   causticUniforms.uTime,
   uSunDir: { value: sun.position.clone().normalize() },
   uCamPos: { value: camera.position.clone() },
+  // Fading away (see titleFade): 0 = fully there, 1 = gone
+  uMurk:      { value: 0 },   // how far it has sunk into the water's colour
+  uMurkAlpha: { value: 1 },   // how much of its opacity the murk takes away
+  uDissolve:  { value: 0 },   // how much of it has broken up
 };
 const textMat = new THREE.ShaderMaterial({
   uniforms: textUniforms,
   transparent: true, side: THREE.DoubleSide,
   vertexShader: /* glsl */`
-    varying vec3 vNormal, vWorldPos;
+    varying vec3 vNormal, vWorldPos, vLocal;
     void main(){
       vec4 wp = modelMatrix * vec4(position, 1.0);
       vWorldPos = wp.xyz;
+      vLocal    = position;
       vNormal   = normalize(normalMatrix * normal);
       gl_Position = projectionMatrix * viewMatrix * wp;
     }`,
   fragmentShader: /* glsl */`
     uniform float uTime; uniform vec3 uSunDir, uCamPos;
-    varying vec3 vNormal, vWorldPos;
+    uniform float uMurk, uMurkAlpha, uDissolve;
+    varying vec3 vNormal, vWorldPos, vLocal;
     ${CAUSTIC_GLSL}
+    float t_hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
+    float t_noise(vec3 p){
+      vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+      return mix(mix(mix(t_hash(i),               t_hash(i+vec3(1,0,0)), f.x),
+                     mix(t_hash(i+vec3(0,1,0)),   t_hash(i+vec3(1,1,0)), f.x), f.y),
+                 mix(mix(t_hash(i+vec3(0,0,1)),   t_hash(i+vec3(1,0,1)), f.x),
+                     mix(t_hash(i+vec3(0,1,1)),   t_hash(i+vec3(1,1,1)), f.x), f.y), f.z);
+    }
     void main(){
       vec3 N = normalize(vNormal), L = normalize(uSunDir), V = normalize(uCamPos - vWorldPos);
       vec3 H = normalize(L + V);
@@ -697,7 +720,27 @@ const textMat = new THREE.ShaderMaterial({
       vec3 col = vec3(0.65,0.95,1.00) * (0.30 + diff * 0.70)
                + vec3(0.25,0.78,1.00) * spec * 0.55
                + vec3(0.08,0.60,0.90) * c   * 0.52;
-      gl_FragColor = vec4(col, 0.90);
+      float alpha = 0.90;
+
+      // Breaking up: soft mottled patches, slowly shifting, partly following the
+      // caustic light, give way first; their edges catch the light as they go.
+      if (uDissolve > 0.0) {
+        vec3 q = vLocal * 0.9 + vec3(0.0, uTime * 0.12, uTime * 0.05);
+        float n = t_noise(q) * 0.55 + t_noise(q * 2.3 + 7.1) * 0.25 + c * 0.20;
+        float edge = uDissolve * 1.15 - 0.05;
+        if (n < edge) discard;
+        float rim = 1.0 - smoothstep(0.0, 0.07, n - edge);
+        col   += vec3(0.30, 0.85, 1.00) * rim * 0.9;
+        alpha *= mix(1.0, 0.75, rim);
+      }
+
+      // Sinking into the murk: takes on the colour of the water, then thins out.
+      if (uMurk > 0.0) {
+        vec3 water = vec3(0.02, 0.17, 0.22);
+        col    = mix(col, water, smoothstep(0.1, 1.0, uMurk) * 0.85);
+        alpha *= 1.0 - uMurkAlpha * smoothstep(0.4, 1.0, uMurk);
+      }
+      gl_FragColor = vec4(col, alpha);
     }`,
 });
 
@@ -717,6 +760,7 @@ new FontLoader().load(
       geo.translate(-(geo.boundingBox.max.x - geo.boundingBox.min.x) / 2, 0, 0);
       const mesh = new THREE.Mesh(geo, textMat);
       mesh.position.set(0, topY - i * lineSpacing, -1.5);
+      mesh.userData.home = mesh.position.clone();
       scene.add(mesh);
       titleMeshes.push(mesh);
     });
@@ -732,6 +776,53 @@ window.addEventListener('resize', () => {
 });
 
 // ── ANIMATE ───────────────────────────────────────────────────────────────────
+// ── TITLE FADE ────────────────────────────────────────────────────────────────
+// Only with titleFade: eases the title away when SHOW_TITLE goes false (and
+// back when it goes true), and turns SHOW_TITLE off by itself once the delay
+// after loading has passed.
+const _reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const _fadeStyle = _reduceMotion ? 'still' : (titleFade && titleFade.style) || 'combo';
+const _fadeOut   = Math.max(0.1, (titleFade && titleFade.duration) || 5);
+const _fadeIn    = _fadeOut * 0.6;
+let   _titleF    = params.SHOW_TITLE === false ? 1 : 0;   // 0 = there, 1 = gone
+const _ease      = x => 0.5 - 0.5 * Math.cos(Math.PI * x);
+const _smooth    = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+
+function updateTitleFade(rawDt) {
+  if (_titleHideAt !== null && performance.now() >= _titleHideAt) {
+    _titleHideAt = null;
+    if (params.SHOW_TITLE !== false) {
+      params.SHOW_TITLE = false;
+      if (titleFade.onAutoHide) titleFade.onAutoHide();
+    }
+  }
+  const target = params.SHOW_TITLE === false ? 1 : 0;
+  if (_titleF < target) _titleF = Math.min(target, _titleF + rawDt / _fadeOut);
+  if (_titleF > target) _titleF = Math.max(target, _titleF - rawDt / _fadeIn);
+  const f = _titleF, e = _ease(f);
+
+  const u = textUniforms;
+  let back = 0, rise = 0, tilt = 0;
+  if (_fadeStyle === 'murk') {          // drifts back and up into the gloom
+    u.uMurk.value = f; u.uMurkAlpha.value = 1; u.uDissolve.value = 0;
+    back = 24 * e; rise = 3 * e; tilt = 0.12 * e;
+  } else if (_fadeStyle === 'dissolve') { // breaks up where it is, lifting a little
+    u.uMurk.value = 0; u.uMurkAlpha.value = 0; u.uDissolve.value = e;
+    rise = 0.8 * e;
+  } else if (_fadeStyle === 'still') {  // reduced motion: a plain slow fade
+    u.uMurk.value = f; u.uMurkAlpha.value = 1; u.uDissolve.value = 0;
+  } else {                              // combo: drifts back, the dissolve takes the rest
+    u.uMurk.value = f; u.uMurkAlpha.value = 0.55; u.uDissolve.value = _smooth(0.45, 1, f);
+    back = 18 * e; rise = 2.4 * e; tilt = 0.10 * e;
+  }
+  for (const m of titleMeshes) {
+    const h = m.userData.home;
+    m.position.set(h.x, h.y + rise, h.z - back);
+    m.rotation.x = -tilt;
+    m.visible = f < 1;
+  }
+}
+
 let lastTs = 0;
 
 function animate(ts) {
@@ -814,8 +905,12 @@ function animate(ts) {
 
   for (const b of boids) b.update(boids, dt, elapsed);
 
-  const showTitle = params.SHOW_TITLE !== false;
-  for (const m of titleMeshes) m.visible = showTitle;
+  if (titleFade) {
+    updateTitleFade(rawDt);
+  } else {
+    const showTitle = params.SHOW_TITLE !== false;
+    for (const m of titleMeshes) m.visible = showTitle;
+  }
 
   const showFish = params.SHOW_FISH !== false;
   for (const b of boids) {
