@@ -38,7 +38,8 @@ export const DEFAULTS = {
 //            with SHOW_TITLE, and fades away by itself `delay` seconds after the
 //            loading screen goes. { delay, duration, style, onAutoHide }
 //            style: 'murk' (drifts back into the gloom), 'dissolve' (breaks up in a
-//            caustic pattern) or 'combo' (both). onAutoHide runs when it starts.
+//            caustic pattern), 'combo' (both) or 'bubbles' (breaks up into rising
+//            bubbles). onAutoHide runs when it starts.
 export function initScene(container, params, { title = "Steve's Site", titleFade = null } = {}) {
 
 // ── LOADING OVERLAY ───────────────────────────────────────────────────────────
@@ -775,7 +776,6 @@ window.addEventListener('resize', () => {
   for (const l of _lineObjs) l.mat.resolution.set(innerWidth, innerHeight);
 });
 
-// ── ANIMATE ───────────────────────────────────────────────────────────────────
 // ── TITLE FADE ────────────────────────────────────────────────────────────────
 // Only with titleFade: eases the title away when SHOW_TITLE goes false (and
 // back when it goes true), and turns SHOW_TITLE off by itself once the delay
@@ -788,6 +788,112 @@ let   _titleF    = params.SHOW_TITLE === false ? 1 : 0;   // 0 = there, 1 = gone
 const _ease      = x => 0.5 - 0.5 * Math.cos(Math.PI * x);
 const _smooth    = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 
+// 'bubbles' style: the letters dissolve where they are while a cloud of bubbles,
+// started from random points on their surface, wobbles up out of them.
+const BUBBLE_COUNT = 700, BUBBLE_LIFE = 7.0;
+const _bubbleDissolve = f => _smooth(0.05, 0.85, f);
+const bubbleUniforms = {
+  uAge:   { value: 0 },   // seconds since the title started to leave
+  uAlpha: { value: 1 },
+  uScale: { value: 1 },   // world size -> pixels at distance 1
+};
+function _bubbleScale() {
+  bubbleUniforms.uScale.value =
+    renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+}
+_bubbleScale();
+window.addEventListener('resize', _bubbleScale);
+const bubbleMat = new THREE.ShaderMaterial({
+  uniforms: bubbleUniforms,
+  transparent: true, depthWrite: false,
+  vertexShader: /* glsl */`
+    attribute vec4 aInfo;            // spawn time (s), diameter, wobble phase, rise speed
+    uniform float uAge, uScale, uAlpha;
+    varying float vA;
+    void main(){
+      float age = uAge - aInfo.x;
+      if (age < 0.0 || age > ${BUBBLE_LIFE.toFixed(1)}) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vA = 0.0; return;
+      }
+      float sway = min(age * 1.5, 1.0);
+      vec3 p = position + vec3(
+        sin(age * 3.1 + aInfo.z) * 0.28 * sway,
+        aInfo.w * (age + 0.22 * age * age),
+        cos(age * 2.4 + aInfo.z) * 0.18 * sway);
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      gl_PointSize = aInfo.y * (1.0 + age * 0.10) * uScale / -mv.z;
+      gl_Position  = projectionMatrix * mv;
+      vA = uAlpha * smoothstep(0.0, 0.3, age)
+                  * (1.0 - smoothstep(${(BUBBLE_LIFE * 0.6).toFixed(1)}, ${BUBBLE_LIFE.toFixed(1)}, age));
+    }`,
+  fragmentShader: /* glsl */`
+    varying float vA;
+    void main(){
+      vec2  q = gl_PointCoord * 2.0 - 1.0;
+      float d = length(q);
+      if (d > 1.0) discard;
+      float rim  = smoothstep(0.55, 0.92, d) * (1.0 - smoothstep(0.92, 1.0, d));
+      float spot = 1.0 - smoothstep(0.0, 0.22, length(q - vec2(-0.35, 0.38)));
+      float a = (0.07 + rim * 0.75 + spot * 0.85) * vA;
+      gl_FragColor = vec4(mix(vec3(0.45, 0.85, 1.0), vec3(1.0), spot), a);
+    }`,
+});
+let _bubbles = null;
+
+function _emitBubbles() {
+  if (_bubbles) { scene.remove(_bubbles); _bubbles.geometry.dispose(); _bubbles = null; }
+  // Triangles of all title lines in world space, picked by area
+  const tris = [], cum = [];
+  let total = 0;
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+  for (const m of titleMeshes) {
+    m.updateMatrixWorld();
+    const pos = m.geometry.attributes.position, idx = m.geometry.index;
+    const n = idx ? idx.count : pos.count;
+    for (let i = 0; i < n; i += 3) {
+      const ia = idx ? idx.getX(i) : i, ib = idx ? idx.getX(i + 1) : i + 1, ic = idx ? idx.getX(i + 2) : i + 2;
+      A.fromBufferAttribute(pos, ia).applyMatrix4(m.matrixWorld);
+      B.fromBufferAttribute(pos, ib).applyMatrix4(m.matrixWorld);
+      C.fromBufferAttribute(pos, ic).applyMatrix4(m.matrixWorld);
+      const area = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3().subVectors(C, A)).length() / 2;
+      if (area <= 0) continue;
+      tris.push(A.clone(), B.clone(), C.clone());
+      total += area; cum.push(total);
+    }
+  }
+  if (!cum.length) return;
+  const start = new Float32Array(BUBBLE_COUNT * 3), info = new Float32Array(BUBBLE_COUNT * 4);
+  const P = new THREE.Vector3();
+  for (let k = 0; k < BUBBLE_COUNT; k++) {
+    // a random point on the surface
+    const r = Math.random() * total;
+    let lo = 0, hi = cum.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < r) lo = mid + 1; else hi = mid; }
+    let u = Math.random(), v = Math.random();
+    if (u + v > 1) { u = 1 - u; v = 1 - v; }
+    const a = tris[lo * 3], b = tris[lo * 3 + 1], c = tris[lo * 3 + 2];
+    P.copy(a).addScaledVector(new THREE.Vector3().subVectors(b, a), u)
+             .addScaledVector(new THREE.Vector3().subVectors(c, a), v);
+    start.set([P.x, P.y, P.z], k * 3);
+    // released at the moment the dissolve reaches a random level, so the
+    // bubbles keep pace with the letters breaking up
+    const level = Math.random();
+    let t0 = 0, t1 = 1;
+    for (let j = 0; j < 20; j++) { const t = (t0 + t1) / 2; if (_bubbleDissolve(t) < level) t0 = t; else t1 = t; }
+    const big = Math.random() ** 3;
+    info.set([t0 * _fadeOut, 0.05 + big * 0.28, Math.random() * 6.283, 1.0 + Math.random() * 1.4 - big * 0.4], k * 4);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(start, 3));
+  geo.setAttribute('aInfo',    new THREE.BufferAttribute(info, 4));
+  _bubbles = new THREE.Points(geo, bubbleMat);
+  _bubbles.frustumCulled = false;
+  _bubbles.renderOrder = 2;
+  scene.add(_bubbles);
+  bubbleUniforms.uAge.value = 0;
+  bubbleUniforms.uAlpha.value = 1;
+}
+
 function updateTitleFade(rawDt) {
   if (_titleHideAt !== null && performance.now() >= _titleHideAt) {
     _titleHideAt = null;
@@ -797,6 +903,17 @@ function updateTitleFade(rawDt) {
     }
   }
   const target = params.SHOW_TITLE === false ? 1 : 0;
+  if (_fadeStyle === 'bubbles') {
+    if (target === 1 && _titleF === 0 && titleMeshes.length) _emitBubbles();
+    if (_bubbles) {
+      bubbleUniforms.uAge.value += rawDt;
+      // title coming back: let any bubbles still rising fade out quickly
+      if (target === 0) bubbleUniforms.uAlpha.value = Math.max(0, bubbleUniforms.uAlpha.value - rawDt * 1.5);
+      if (bubbleUniforms.uAge.value > _fadeOut + BUBBLE_LIFE || bubbleUniforms.uAlpha.value === 0) {
+        scene.remove(_bubbles); _bubbles.geometry.dispose(); _bubbles = null;
+      }
+    }
+  }
   if (_titleF < target) _titleF = Math.min(target, _titleF + rawDt / _fadeOut);
   if (_titleF > target) _titleF = Math.max(target, _titleF - rawDt / _fadeIn);
   const f = _titleF, e = _ease(f);
@@ -809,6 +926,8 @@ function updateTitleFade(rawDt) {
   } else if (_fadeStyle === 'dissolve') { // breaks up where it is, lifting a little
     u.uMurk.value = 0; u.uMurkAlpha.value = 0; u.uDissolve.value = e;
     rise = 0.8 * e;
+  } else if (_fadeStyle === 'bubbles') { // breaks up where it is, into rising bubbles
+    u.uMurk.value = 0; u.uMurkAlpha.value = 0; u.uDissolve.value = _bubbleDissolve(f);
   } else if (_fadeStyle === 'still') {  // reduced motion: a plain slow fade
     u.uMurk.value = f; u.uMurkAlpha.value = 1; u.uDissolve.value = 0;
   } else {                              // combo: drifts back, the dissolve takes the rest
@@ -823,6 +942,7 @@ function updateTitleFade(rawDt) {
   }
 }
 
+// ── ANIMATE ───────────────────────────────────────────────────────────────────
 let lastTs = 0;
 
 function animate(ts) {
